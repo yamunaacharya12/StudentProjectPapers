@@ -122,6 +122,11 @@ namespace StudentProjectPapers.Data
                     await roleManager.CreateAsync(new IdentityRole(role));
                 await userManager.AddToRoleAsync(user, role);
             }
+            else
+            {
+                logger.LogError("Could not create {Email}: {Errors}", email,
+                    string.Join("; ", result.Errors.Select(e => e.Description)));
+            }
         }
 
         private static string GeneratePassword()
