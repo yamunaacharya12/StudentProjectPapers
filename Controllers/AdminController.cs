@@ -274,7 +274,7 @@ namespace StudentProjectPapers.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [RequestSizeLimit(10 * 1024 * 1024)]
+        [RequestSizeLimit(100 * 1024 * 1024)]
         public async Task<IActionResult> UploadProject(UploadProjectViewModel model)
         {
             var faculty = await GetCurrentAdminFacultyAsync();
@@ -289,7 +289,7 @@ namespace StudentProjectPapers.Controllers
             {
                 if (model.PdfFile == null || model.PdfFile.Length == 0)
                 {
-                    ModelState.AddModelError("PdfFile", "Please select a PDF file.");
+                    ModelState.AddModelError("PdfFile", "Please select a PDF or ZIP file.");
                 }
                 else if (!IsAllowedProjectFile(model.PdfFile, out var fileError))
                 {
@@ -398,6 +398,124 @@ namespace StudentProjectPapers.Controllers
 
                 TempData["Success"] = "Project deleted successfully!";
             }
+            return RedirectToAction("ManageProjects");
+        }
+
+
+        // ==================== EDIT PROJECT ====================
+
+        [HttpGet]
+        public async Task<IActionResult> EditProject(int id)
+        {
+            var project = await _context.StudentProjects.FindAsync(id);
+            if (project == null) return NotFound();
+
+            var faculty = await GetCurrentAdminFacultyAsync();
+            if (faculty != null && !GetManagedFaculties(faculty).Contains(project.Department))
+            {
+                TempData["Error"] = "You can only edit projects from your own faculty.";
+                return RedirectToAction("ManageProjects");
+            }
+
+            ViewBag.LockedFaculty = faculty;
+            return View(new EditProjectViewModel
+            {
+                Id = project.Id,
+                LCID = project.LCID,
+                StudentName = project.StudentName,
+                SubmittedDate = project.SubmittedDate,
+                ProjectTitle = project.ProjectTitle,
+                Description = project.Description,
+                SupervisorName = project.SupervisorName,
+                Department = project.Department,
+                Year = project.Year,
+                CurrentFileName = project.OriginalFileName
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(100 * 1024 * 1024)]
+        public async Task<IActionResult> EditProject(EditProjectViewModel model)
+        {
+            var project = await _context.StudentProjects.FindAsync(model.Id);
+            if (project == null) return NotFound();
+
+            var faculty = await GetCurrentAdminFacultyAsync();
+            if (faculty != null && !GetManagedFaculties(faculty).Contains(project.Department))
+            {
+                TempData["Error"] = "You can only edit projects from your own faculty.";
+                return RedirectToAction("ManageProjects");
+            }
+
+            // Faculty admins cannot move a project to another faculty.
+            if (faculty != null)
+            {
+                model.Department = project.Department;
+                ModelState.Remove(nameof(model.Department));
+            }
+
+            string? newUniqueName = null;
+            string? newSafeName = null;
+            var uploadsFolder = Path.Combine(_webHostEnvironment.ContentRootPath, "private-uploads", "projects");
+
+            if (ModelState.IsValid && model.PdfFile != null && model.PdfFile.Length > 0)
+            {
+                if (!IsAllowedProjectFile(model.PdfFile, out var fileError))
+                {
+                    ModelState.AddModelError("PdfFile", fileError);
+                }
+                else
+                {
+                    Directory.CreateDirectory(uploadsFolder);
+                    newSafeName = SanitizeProjectFileName(model.PdfFile.FileName ?? string.Empty);
+                    newUniqueName = $"{Guid.NewGuid()}_{newSafeName}";
+                    var newPath = Path.Combine(uploadsFolder, newUniqueName);
+
+                    if (!IsPathWithinDirectory(newPath, uploadsFolder))
+                    {
+                        ModelState.AddModelError("PdfFile", "The uploaded file name is invalid.");
+                        newUniqueName = null;
+                    }
+                    else
+                    {
+                        using var stream = new FileStream(newPath, FileMode.Create);
+                        await model.PdfFile.CopyToAsync(stream);
+                    }
+                }
+            }
+
+            if (!ModelState.IsValid)
+            {
+                ViewBag.LockedFaculty = faculty;
+                model.CurrentFileName = project.OriginalFileName;
+                return View(model);
+            }
+
+            project.LCID = model.LCID;
+            project.StudentName = model.StudentName;
+            project.SubmittedDate = model.SubmittedDate;
+            project.ProjectTitle = model.ProjectTitle;
+            project.Description = model.Description ?? string.Empty;
+            project.SupervisorName = model.SupervisorName ?? string.Empty;
+            project.Department = model.Department ?? string.Empty;
+            project.Year = model.Year;
+
+            string? oldFileToDelete = null;
+            if (newUniqueName != null)
+            {
+                oldFileToDelete = ResolvePrivateProjectPath(project);
+                project.FilePath = newUniqueName;
+                project.OriginalFileName = newSafeName!;
+            }
+
+            await _context.SaveChangesAsync();
+
+            // Delete the old PDF only after the database update succeeded.
+            if (oldFileToDelete != null && System.IO.File.Exists(oldFileToDelete))
+                System.IO.File.Delete(oldFileToDelete);
+
+            TempData["Success"] = "Project updated successfully!";
             return RedirectToAction("ManageProjects");
         }
 
@@ -560,12 +678,12 @@ namespace StudentProjectPapers.Controllers
 
         // ==================== PROJECT UPLOAD VALIDATION (server-side) ====================
 
-        // Only .pdf is allowed for project uploads (the view documents PDF-only, 10MB max).
-        // The whitelist is compared case-insensitively; Path.GetExtension returns only the
-        // LAST extension, so double-extension tricks like "report.PDF.html" fail because
-        // ".html" is not on the whitelist.
-        private static readonly string[] AllowedProjectFileExtensions = { ".pdf" };
-        private const long MaxProjectFileSize = 10 * 1024 * 1024; // 10MB
+        // Project uploads: PDF (papers) or ZIP (final year project source/files), 100MB max.
+        // Extension whitelist is case-insensitive and uses only the LAST extension, so
+        // "report.pdf.html" fails. The file CONTENT is also checked by its signature bytes.
+        // ZIPs are never extracted or opened by the server and are only ever sent as downloads.
+        private static readonly string[] AllowedProjectFileExtensions = { ".pdf", ".zip" };
+        private const long MaxProjectFileSize = 100 * 1024 * 1024; // 100MB
 
         private static bool IsAllowedProjectFile(IFormFile file, out string error)
         {
@@ -573,28 +691,38 @@ namespace StudentProjectPapers.Controllers
             if (string.IsNullOrEmpty(extension) ||
                 !AllowedProjectFileExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
             {
-                error = "Only PDF files are allowed. Please select a .pdf file.";
+                error = "Only PDF or ZIP files are allowed.";
                 return false;
             }
 
             if (file.Length > MaxProjectFileSize)
             {
-                error = "File size must not exceed 10MB.";
+                error = "File size must not exceed 100MB.";
                 return false;
             }
 
-            // Magic-byte verification: never trust the browser-supplied Content-Type or the
-            // filename alone. A real PDF begins with the "%PDF-" signature
-            // (0x25 0x50 0x44 0x46 0x2D); reject anything that doesn't.
             using var stream = file.OpenReadStream();
             var header = new byte[5];
             var read = stream.Read(header, 0, header.Length);
-            if (read < header.Length ||
-                header[0] != 0x25 || header[1] != 0x50 || header[2] != 0x44 ||
-                header[3] != 0x46 || header[4] != 0x2D)
+
+            if (extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
             {
-                error = "The uploaded file is not a valid PDF.";
-                return false;
+                // PDF signature "%PDF-"
+                if (read < 5 || header[0] != 0x25 || header[1] != 0x50 || header[2] != 0x44 ||
+                    header[3] != 0x46 || header[4] != 0x2D)
+                {
+                    error = "The uploaded file is not a valid PDF.";
+                    return false;
+                }
+            }
+            else
+            {
+                // ZIP signature "PK\x03\x04"
+                if (read < 4 || header[0] != 0x50 || header[1] != 0x4B || header[2] != 0x03 || header[3] != 0x04)
+                {
+                    error = "The uploaded file is not a valid ZIP.";
+                    return false;
+                }
             }
 
             error = null;

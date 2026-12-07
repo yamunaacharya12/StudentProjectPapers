@@ -83,16 +83,16 @@
 
                     <div class="mb-3">
                         <label asp-for="PdfFile" class="form-label"></label>
-                        <input asp-for="PdfFile" type="file" class="form-control" accept=".pdf" />
+                        <input asp-for="PdfFile" type="file" class="form-control" accept=".pdf,.zip" />
                         <span asp-validation-for="PdfFile" class="text-danger"></span>
-                        <small class="form-text text-muted">Only PDF files are allowed (Max size: 10MB)</small>
+                        <small class="form-text text-muted">PDF or ZIP files only (Max size: 100MB)</small>
                     </div>
                 </div>
             </div>
 
             <div class="mb-3">
                 <button type="submit" class="btn btn-primary">Upload Project</button>
-                <a asp-controller="Admin" asp-action="@(ViewBag.DashboardAction ?? "DashboardSuperAdmin")" class="btn btn-secondary">Cancel</a>
+                <a asp-controller="Admin" asp-action="@(ViewBag.DashboardAction ?? "DashboardAdmin")" class="btn btn-secondary">Cancel</a>
             </div>
         </form>
     </div>
@@ -102,8 +102,8 @@
             <div class="card-body">
                 <h5 class="card-title">Instructions:</h5>
                 <ul class="list-unstyled">
-                    <li><i class="fas fa-check-circle text-success"></i> Ensure PDF is properly formatted</li>
-                    <li><i class="fas fa-check-circle text-success"></i> Maximum file size: 10MB</li>
+                    <li><i class="fas fa-check-circle text-success"></i> Upload a PDF paper or a ZIP of the project</li>
+                    <li><i class="fas fa-check-circle text-success"></i> Maximum file size: 100MB</li>
                     <li><i class="fas fa-check-circle text-success"></i> Use descriptive project titles</li>
                     <li><i class="fas fa-check-circle text-success"></i> Include supervisor information</li>
                 </ul>

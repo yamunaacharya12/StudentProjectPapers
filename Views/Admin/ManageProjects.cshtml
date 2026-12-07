@@ -45,6 +45,9 @@
                         <a href="@Url.Action("DownloadProject", "Home", new { id = project.Id })" class="btn btn-info btn-sm" target="_blank">
                             <i class="fas btn-download fa-download"></i> Download
                         </a>
+                        <a href="@Url.Action("EditProject", new { id = project.Id })" class="btn btn-warning btn-sm">
+                            <i class="fas fa-edit"></i> Edit
+                        </a>
                         <form asp-action="DeleteProject" method="post" style="display: inline;" class="js-delete-project-form">
                             <input type="hidden" name="id" value="@project.Id" />
                             <button type="submit" class="btn btn-danger btn-sm">
@@ -71,29 +74,29 @@
         overflow-y: auto;
     }
 
-    .table-responsive::-webkit-scrollbar {
-        display: none;
-    }
+        .table-responsive::-webkit-scrollbar {
+            display: none;
+        }
 
     /* Custom pagination — scoped to Projects table only, does not affect other tables */
-   #projectsTable_wrapper .dataTables_info {
-    float: left;
-    padding-top: 8px;
-}
+    #projectsTable_wrapper .dataTables_info {
+        float: left;
+        padding-top: 8px;
+    }
 
-#projectsTable_wrapper .dataTables_paginate {
-    float: right;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 0;
-}
+    #projectsTable_wrapper .dataTables_paginate {
+        float: right;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 0;
+    }
 
-#projectsTable_wrapper::after {
-    content: "";
-    display: table;
-    clear: both;
-}
+    #projectsTable_wrapper::after {
+        content: "";
+        display: table;
+        clear: both;
+    }
 
     #projectsTable_wrapper .dataTables_paginate .paginate_button {
         text-decoration: none !important;
@@ -108,22 +111,22 @@
         cursor: pointer;
     }
 
-    #projectsTable_wrapper .dataTables_paginate .paginate_button:hover {
-        background: #3A2DC4 !important;
-        color: #fff !important;
-        border-color: #3A2DC4;
-    }
+        #projectsTable_wrapper .dataTables_paginate .paginate_button:hover {
+            background: #3A2DC4 !important;
+            color: #fff !important;
+            border-color: #3A2DC4;
+        }
 
-    #projectsTable_wrapper .dataTables_paginate .paginate_button.current {
-        background: #3A2DC4 !important;
-        color: #fff !important;
-        border-color: #3A2DC4;
-    }
+        #projectsTable_wrapper .dataTables_paginate .paginate_button.current {
+            background: #3A2DC4 !important;
+            color: #fff !important;
+            border-color: #3A2DC4;
+        }
 
-    #projectsTable_wrapper .dataTables_paginate .paginate_button.disabled {
-        opacity: 0.4;
-        cursor: not-allowed;
-    }
+        #projectsTable_wrapper .dataTables_paginate .paginate_button.disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
 </style>
 
 @section Scripts {
@@ -145,8 +148,8 @@
         });
 
         // Unobtrusive binding replacing the former inline onsubmit handler.
-        document.querySelectorAll('.js-delete-project-form').forEach(function (form) {
-            form.addEventListener('submit', function (e) {
+        document.querySelectorAll('.js-delete-project-form').forEach(function(form) {
+            form.addEventListener('submit', function(e) {
                 if (!confirm('Are you sure you want to delete this project?')) {
                     e.preventDefault();
                 }
