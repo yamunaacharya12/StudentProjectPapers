@@ -1,0 +1,151 @@
+@model StudentProjectPapers.Models.SubmitProjectViewModel
+@{
+    var resubmit = (bool)(ViewData["Resubmit"] ?? false);
+    var lcidLocked = (bool)(ViewData["LcidLocked"] ?? true);
+    var screenshots = ViewBag.Screenshots as List<StudentProjectPapers.Models.ProjectScreenshot> ?? new();
+}
+<div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+<input type="hidden" asp-for="Id" />
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <label class="form-label">Student</label>
+        <input class="form-control" value="@Model.StudentName" disabled />
+    </div>
+    <div class="col-md-4">
+        <label class="form-label">Faculty</label>
+        <input class="form-control" value="@Model.Department" disabled />
+    </div>
+    <div class="col-md-4">
+        <label asp-for="LCID" class="form-label"></label>
+        @if (lcidLocked)
+        {
+            <input class="form-control" value="@Model.LCID" disabled />
+        }
+        else
+        {
+            <input asp-for="LCID" class="form-control" placeholder="e.g. LC12345" />
+            <span asp-validation-for="LCID" class="text-danger"></span>
+            <div class="form-text">Saved to your account. You can't change it later.</div>
+        }
+    </div>
+
+    <div class="col-md-8">
+        <label asp-for="ProjectTitle" class="form-label"></label>
+        <input asp-for="ProjectTitle" class="form-control" />
+        <span asp-validation-for="ProjectTitle" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="Category" class="form-label"></label>
+        <select asp-for="Category" class="form-select">
+            <option value="">-- Select --</option>
+            @foreach (var c in StudentProjectPapers.Models.ProjectCategories.All)
+            {
+                <option value="@c" selected="@(Model.Category == c)">@c</option>
+            }
+        </select>
+        <span asp-validation-for="Category" class="text-danger"></span>
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="Semester" class="form-label"></label>
+        <select asp-for="Semester" class="form-select">
+            <option value="">-- Select --</option>
+            @for (var s = 1; s <= 8; s++)
+            {
+                <option value="@s" selected="@(Model.Semester == s)">Semester @s</option>
+            }
+        </select>
+        <span asp-validation-for="Semester" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="Year" class="form-label"></label>
+        <input asp-for="Year" type="number" class="form-control" />
+        <span asp-validation-for="Year" class="text-danger"></span>
+    </div>
+    <div class="col-md-4">
+        <label asp-for="Batch" class="form-label"></label>
+        <input asp-for="Batch" class="form-control" placeholder="e.g. 2022 or Fall 2022" />
+        <span asp-validation-for="Batch" class="text-danger"></span>
+    </div>
+
+    <div class="col-12">
+        <label asp-for="Description" class="form-label"></label>
+        <textarea asp-for="Description" rows="5" class="form-control"></textarea>
+        <span asp-validation-for="Description" class="text-danger"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="Technologies" class="form-label"></label>
+        <input asp-for="Technologies" class="form-control" placeholder="e.g. ASP.NET Core, SQL Server, Bootstrap" />
+        <span asp-validation-for="Technologies" class="text-danger"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="SupervisorName" class="form-label"></label>
+        <input asp-for="SupervisorName" class="form-control" />
+        <span asp-validation-for="SupervisorName" class="text-danger"></span>
+    </div>
+
+    <div class="col-md-6">
+        <label asp-for="ReportFile" class="form-label"></label>
+        <input asp-for="ReportFile" type="file" accept=".pdf,application/pdf" class="form-control" />
+        @if (resubmit)
+        {
+            <div class="form-text">Current: @Model.CurrentReportName. Leave empty to keep it.</div>
+        }
+        else
+        {
+            <div class="form-text">PDF only, up to 20 MB.</div>
+        }
+        <span asp-validation-for="ReportFile" class="text-danger"></span>
+    </div>
+    <div class="col-md-6">
+        <label asp-for="SourceFile" class="form-label"></label>
+        <input asp-for="SourceFile" type="file" accept=".zip" class="form-control" />
+        <div class="form-text">
+            @if (resubmit && !string.IsNullOrEmpty(Model.CurrentSourceName)) { <span>Current: @Model.CurrentSourceName. </span> }
+            ZIP up to 100 MB. Only you and admins can ever download this.
+        </div>
+        <span asp-validation-for="SourceFile" class="text-danger"></span>
+    </div>
+
+    <div class="col-12">
+        <label asp-for="Screenshots" class="form-label"></label>
+        <input asp-for="Screenshots" type="file" multiple accept="image/png,image/jpeg" class="form-control" />
+        <div class="form-text">PNG or JPG, up to 5 MB each, 5 in total. The first one is the thumbnail.</div>
+        <span asp-validation-for="Screenshots" class="text-danger"></span>
+        @if (screenshots.Any())
+        {
+            <div class="d-flex flex-wrap gap-3 mt-2">
+                @foreach (var s in screenshots)
+                {
+                    <label class="border rounded p-2 text-center small">
+                        <img src="@Url.Action("Screenshot", "Submissions", new { id = s.Id })" alt="Screenshot" style="height:80px" /><br />
+                        <input type="checkbox" name="RemoveScreenshots" value="@s.Id" /> Remove
+                    </label>
+                }
+            </div>
+        }
+    </div>
+
+    @if (resubmit)
+    {
+        <div class="col-12">
+            <label asp-for="Note" class="form-label"></label>
+            <textarea asp-for="Note" rows="2" class="form-control"></textarea>
+        </div>
+    }
+
+    <div class="col-12">
+        <div class="form-check">
+            <input asp-for="AllowDownload" class="form-check-input" />
+            <label asp-for="AllowDownload" class="form-check-label"></label>
+        </div>
+        <div class="form-check mt-2">
+            <input asp-for="AgreeOriginal" class="form-check-input" />
+            <label class="form-check-label" for="AgreeOriginal">
+                I confirm this is my own work and I have not copied it from others. I understand plagiarism is an academic integrity violation.
+            </label>
+            <div><span asp-validation-for="AgreeOriginal" class="text-danger"></span></div>
+        </div>
+    </div>
+</div>

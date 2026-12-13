@@ -475,7 +475,7 @@ namespace StudentProjectPapers.Controllers
         public async Task<IActionResult> DownloadProject(int id)
         {
             var project = await _context.StudentProjects.FindAsync(id);
-            if (project == null) return NotFound();
+            if (project == null || project.Status != SubmissionStatus.Approved) return NotFound();
 
             // Identity comes from the authenticated JWT (sub claim), never from
             // client-supplied input. A supplied userId in the query string is ignored.

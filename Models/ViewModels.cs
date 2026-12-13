@@ -13,6 +13,12 @@ namespace StudentProjectPapers.Models
         [Display(Name = "Full Name")]
         public required string FullName { get; set; }
 
+        [Required(ErrorMessage = "LCID is required")]
+        [StringLength(30)]
+        [RegularExpression(@"^[A-Za-z0-9\-]{3,30}$", ErrorMessage = "LCID may contain letters, digits and dashes only.")]
+        [Display(Name = "LCID")]
+        public string? LCID { get; set; }
+
         [Required(ErrorMessage = "Please select your faculty")]
         [Display(Name = "Faculty")]
         public required string Faculty { get; set; }

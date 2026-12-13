@@ -43,7 +43,7 @@ namespace StudentProjectPapers.Controllers
                 return RedirectToAction(dashboardAction, "Admin");
             }
 
-            var recentProjects = await _context.StudentProjects
+            var recentProjects = await _context.StudentProjects.Approved()
                  .OrderByDescending(p => p.UploadedDate)
                  .Take(10)
                  .ToListAsync();
@@ -83,7 +83,7 @@ namespace StudentProjectPapers.Controllers
             var user = await _userManager.GetUserAsync(User);
             if (user?.Faculty != "BCS") return RedirectToAction("Index");
             var faculties = FacultyHelper.GetManagedFaculties(user.Faculty);
-            var recentProjects = await _context.StudentProjects
+            var recentProjects = await _context.StudentProjects.Approved()
                 .Where(p => faculties.Contains(p.Department))
                 .OrderByDescending(p => p.UploadedDate)
                 .Take(6).ToListAsync();
@@ -96,7 +96,7 @@ namespace StudentProjectPapers.Controllers
             var user = await _userManager.GetUserAsync(User);
             if (user?.Faculty != "BIT") return RedirectToAction("Index");
             var faculties = FacultyHelper.GetManagedFaculties(user.Faculty);
-            var recentProjects = await _context.StudentProjects
+            var recentProjects = await _context.StudentProjects.Approved()
                 .Where(p => faculties.Contains(p.Department))
                 .OrderByDescending(p => p.UploadedDate)
                 .Take(6).ToListAsync();
@@ -108,7 +108,7 @@ namespace StudentProjectPapers.Controllers
         {
             var user = await _userManager.GetUserAsync(User);
             if (user?.Faculty != "BBA") return RedirectToAction("Index");
-            var recentProjects = await _context.StudentProjects
+            var recentProjects = await _context.StudentProjects.Approved()
                 .Where(p => p.Department == "BBA")
                 .OrderByDescending(p => p.UploadedDate)
                 .Take(6).ToListAsync();
@@ -120,7 +120,7 @@ namespace StudentProjectPapers.Controllers
         {
             var user = await _userManager.GetUserAsync(User);
             if (user?.Faculty != "MCS") return RedirectToAction("Index");
-            var recentProjects = await _context.StudentProjects
+            var recentProjects = await _context.StudentProjects.Approved()
                 .Where(p => p.Department == "MCS")
                 .OrderByDescending(p => p.UploadedDate)
                 .Take(6).ToListAsync();
@@ -132,7 +132,7 @@ namespace StudentProjectPapers.Controllers
         {
             var user = await _userManager.GetUserAsync(User);
             if (user?.Faculty != "MBA") return RedirectToAction("Index");
-            var recentProjects = await _context.StudentProjects
+            var recentProjects = await _context.StudentProjects.Approved()
                 .Where(p => p.Department == "MBA")
                 .OrderByDescending(p => p.UploadedDate)
                 .Take(6).ToListAsync();
@@ -144,7 +144,7 @@ namespace StudentProjectPapers.Controllers
         {
             var user = await _userManager.GetUserAsync(User);
             if (user?.Faculty != "Master") return RedirectToAction("Index");
-            var recentProjects = await _context.StudentProjects
+            var recentProjects = await _context.StudentProjects.Approved()
                 .Where(p => p.Department == "Master")
                 .OrderByDescending(p => p.UploadedDate)
                 .Take(6).ToListAsync();
@@ -157,7 +157,7 @@ namespace StudentProjectPapers.Controllers
             var user = await _userManager.GetUserAsync(User);
             var userFaculty = user?.Faculty;
 
-            var projects = _context.StudentProjects.AsQueryable();
+            var projects = _context.StudentProjects.Approved();
 
             // Each faculty sees only its own projects — uses FacultyHelper.GetManagedFaculties.
             // null facultiesToShow means super-admin / no-faculty-scope: sees everything.
@@ -187,8 +187,8 @@ namespace StudentProjectPapers.Controllers
                 projects = projects.Where(p => p.Year == year.Value);
             }
 
-            var departmentsQuery = _context.StudentProjects.AsQueryable();
-            var yearsQuery = _context.StudentProjects.AsQueryable();
+            var departmentsQuery = _context.StudentProjects.Approved();
+            var yearsQuery = _context.StudentProjects.Approved();
             if (facultiesToShow != null)
             {
                 departmentsQuery = departmentsQuery.Where(p => facultiesToShow.Contains(p.Department));
@@ -203,11 +203,15 @@ namespace StudentProjectPapers.Controllers
             return View(await projects.ToListAsync());
         }
 
+        [AllowAnonymous]
+        public IActionResult AccessDenied() => View();
+
         [Authorize]
         public async Task<IActionResult> DownloadProject(int id)
         {
             var project = await _context.StudentProjects.FindAsync(id);
-            if (project == null)
+            // Only approved projects can be downloaded here (submissions under review are private).
+            if (project == null || project.Status != SubmissionStatus.Approved)
                 return NotFound();
 
             var user = await _userManager.GetUserAsync(User);
@@ -231,7 +235,15 @@ namespace StudentProjectPapers.Controllers
             if (!System.IO.File.Exists(filePath))
                 return NotFound();
 
-            return PhysicalFile(filePath, "application/pdf", project.OriginalFileName);
+            // PDF papers and ZIP project bundles are both always sent as downloads
+            // (never displayed inline), with the content type chosen by extension.
+            var contentType = Path.GetExtension(filePath).ToLowerInvariant() switch
+            {
+                ".zip" => "application/zip",
+                ".pdf" => "application/pdf",
+                _ => "application/octet-stream"
+            };
+            return PhysicalFile(filePath, contentType, project.OriginalFileName);
         }
 
         [Authorize]
@@ -496,7 +508,7 @@ namespace StudentProjectPapers.Controllers
             var user = await _userManager.GetUserAsync(User);
             var userFaculty = user?.Faculty;
 
-            var searchQuery = _context.StudentProjects.AsQueryable();
+            var searchQuery = _context.StudentProjects.Approved();
             if (!string.IsNullOrEmpty(userFaculty) && userFaculty != "All")
             {
                 var searchFaculties = FacultyHelper.GetManagedFaculties(userFaculty);

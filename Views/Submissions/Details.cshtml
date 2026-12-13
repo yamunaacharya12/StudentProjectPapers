@@ -1,0 +1,92 @@
+@using StudentProjectPapers.Models
+@model StudentProject
+@{
+    Layout = "_UserLayout";
+    ViewData["Title"] = Model.ProjectTitle;
+    var shots = (List<ProjectScreenshot>)ViewBag.Screenshots;
+    var versions = (List<ProjectVersion>)ViewBag.Versions;
+    var logs = (List<ProjectLog>)ViewBag.Logs;
+}
+<div class="container py-4" style="max-width:950px">
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+
+    <a asp-action="Index" class="small">&larr; My submissions</a>
+    <h2 class="mt-2">@Model.ProjectTitle <span class="badge @Model.Status.BadgeClass() fs-6">@Model.Status.Label()</span></h2>
+    <p class="text-muted">@Model.Category &middot; Semester @Model.Semester &middot; @Model.Year &middot; Batch @Model.Batch &middot; Version @Model.Version</p>
+
+    @if (!string.IsNullOrEmpty(Model.ReviewComment) && Model.Status != SubmissionStatus.Approved)
+    {
+        <div class="alert @(Model.Status == SubmissionStatus.Rejected ? "alert-danger" : "alert-warning")">
+            <strong>Reviewer feedback:</strong> @Model.ReviewComment
+        </div>
+    }
+    @if (Model.Status == SubmissionStatus.CorrectionRequired)
+    {
+        <a asp-action="Resubmit" asp-route-id="@Model.Id" class="btn btn-warning mb-3">Fix and resubmit</a>
+    }
+
+    <dl class="row">
+        <dt class="col-sm-3">Supervisor</dt><dd class="col-sm-9">@Model.SupervisorName</dd>
+        <dt class="col-sm-3">Technologies</dt><dd class="col-sm-9">@Model.Technologies</dd>
+        <dt class="col-sm-3">Description</dt><dd class="col-sm-9" style="white-space:pre-wrap">@Model.Description</dd>
+        <dt class="col-sm-3">Report</dt>
+        <dd class="col-sm-9"><a asp-action="DownloadReport" asp-route-id="@Model.Id">@Model.OriginalFileName</a></dd>
+        @if (!string.IsNullOrEmpty(Model.SourceOriginalFileName))
+        {
+            <dt class="col-sm-3">Source ZIP</dt><dd class="col-sm-9">@Model.SourceOriginalFileName</dd>
+        }
+    </dl>
+
+    @if (shots.Any())
+    {
+        <div class="d-flex flex-wrap gap-2 mb-4">
+            @foreach (var s in shots)
+            {
+                <img src="@Url.Action("Screenshot", new { id = s.Id })" alt="Screenshot" class="img-thumbnail" style="height:120px" />
+            }
+        </div>
+    }
+
+    <h5>Version history</h5>
+    <ul class="list-group mb-4">
+        @foreach (var v in versions)
+        {
+            <li class="list-group-item d-flex justify-content-between">
+                <span>v@(v.VersionNumber) &middot; @v.OriginalFileName @(string.IsNullOrEmpty(v.Note) ? "" : "- " + v.Note)</span>
+                <span>
+                    <span class="text-muted small me-2">@v.UploadedDate.ToString("dd MMM yyyy HH:mm")</span>
+                    <a asp-action="DownloadReport" asp-route-id="@Model.Id" asp-route-versionId="@v.Id">Download</a>
+                </span>
+            </li>
+        }
+    </ul>
+
+    <h5>Activity</h5>
+    <ul class="list-group mb-4">
+        @foreach (var l in logs)
+        {
+            <li class="list-group-item">
+                <strong>@l.Action</strong> <span class="text-muted small">@l.Timestamp.ToString("dd MMM yyyy HH:mm")</span>
+                @if (!string.IsNullOrEmpty(l.Details)) { <div>@l.Details</div> }
+            </li>
+        }
+    </ul>
+
+    @if (Model.Status != SubmissionStatus.Approved)
+    {
+        <form asp-action="Withdraw" asp-route-id="@Model.Id" method="post" id="withdrawForm">
+            @Html.AntiForgeryToken()
+            <button class="btn btn-outline-danger btn-sm">Withdraw submission</button>
+        </form>
+    }
+</div>
+@{ var nonce = Context.Items["CspNonce"] as string; }
+<script nonce="@nonce">
+    (function () {
+        var f = document.getElementById('withdrawForm');
+        if (f) f.addEventListener('submit', function (e) {
+            if (!confirm('Withdraw this submission? This cannot be undone.')) e.preventDefault();
+        });
+    })();
+</script>

@@ -1,0 +1,55 @@
+@using StudentProjectPapers.Models
+@model StudentProject
+@{
+    Layout = "_UserLayout";
+    ViewData["Title"] = Model.ProjectTitle;
+    var shots = (List<ProjectScreenshot>)ViewBag.Screenshots;
+    bool isOwner = ViewBag.IsOwner;
+    bool hasSource = ViewBag.HasSource;
+}
+<div class="container py-4" style="max-width:950px">
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <a asp-action="Index" class="small">&larr; Back to repository</a>
+    <h2 class="mt-2">@Model.ProjectTitle</h2>
+    <p class="text-muted">
+        <span class="badge bg-secondary">@(Model.Category ?? "Project")</span>
+        @Model.StudentName &middot; @Model.Department &middot; Semester @Model.Semester &middot; @Model.Year @(string.IsNullOrEmpty(Model.Batch) ? "" : "· Batch " + Model.Batch)
+    </p>
+
+    @if (shots.Any())
+    {
+        <div class="d-flex flex-wrap gap-2 mb-4">
+            @foreach (var s in shots)
+            {
+                <a href="@Url.Action("Screenshot", new { id = s.Id })" target="_blank" rel="noopener">
+                    <img src="@Url.Action("Screenshot", new { id = s.Id })" class="img-thumbnail" style="height:150px" alt="Screenshot" loading="lazy" />
+                </a>
+            }
+        </div>
+    }
+
+    <dl class="row">
+        <dt class="col-sm-3">Supervisor</dt><dd class="col-sm-9">@Model.SupervisorName</dd>
+        <dt class="col-sm-3">Technologies</dt><dd class="col-sm-9">@Model.Technologies</dd>
+        <dt class="col-sm-3">Description</dt><dd class="col-sm-9" style="white-space:pre-wrap">@Model.Description</dd>
+    </dl>
+
+    <div class="mb-4">
+        @if (Model.AllowDownload || isOwner || User.IsInRole("Admin") || User.IsInRole("Master_Admin"))
+        {
+            <a asp-action="Download" asp-route-id="@Model.Id" class="btn btn-primary"><i class="fas fa-download"></i> Download report</a>
+        }
+        else
+        {
+            <span class="text-muted">The author has disabled downloads for this project.</span>
+        }
+        @if (hasSource)
+        {
+            <a asp-action="Download" asp-route-id="@Model.Id" asp-route-source="true" class="btn btn-outline-secondary">Download source ZIP</a>
+        }
+    </div>
+
+    <div class="alert alert-secondary small">
+        <strong>Academic integrity:</strong> Use this work for reference and learning only. Do not copy or resubmit it as your own. Downloads are logged.
+    </div>
+</div>

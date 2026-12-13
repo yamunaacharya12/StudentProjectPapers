@@ -1,0 +1,137 @@
+@using StudentProjectPapers.Models
+@using StudentProjectPapers.Controllers
+@model StudentProject
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Review: " + Model.ProjectTitle;
+    var shots = (List<ProjectScreenshot>)ViewBag.Screenshots;
+    var versions = (List<ProjectVersion>)ViewBag.Versions;
+    var logs = (List<ProjectLog>)ViewBag.Logs;
+    var dups = (List<ReviewController.DuplicateInfo>)ViewBag.Duplicates;
+    var student = ViewBag.Student as ApplicationUser;
+}
+<div class="container-fluid py-4" style="max-width:1100px">
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+    <a asp-action="Index" class="small">&larr; Back to list</a>
+    <h2 class="mt-2">@Model.ProjectTitle <span class="badge @Model.Status.BadgeClass() fs-6">@Model.Status.Label()</span></h2>
+    <p class="text-muted">
+        @Model.StudentName (@Model.LCID) &middot; @Model.Department &middot; @Model.Category &middot; Sem @Model.Semester &middot; @Model.Year &middot; Batch @Model.Batch &middot; v@(Model.Version)
+        @if (student != null)
+        {
+            <span> &middot; @student.Email</span>
+        }
+    </p>
+
+    @if (dups.Any())
+    {
+        <div class="alert alert-warning">
+            <strong>Possible duplicates found:</strong>
+            <ul class="mb-0">
+                @foreach (var d in dups)
+                {
+                    <li>@d.ProjectTitle by @d.StudentName (@d.Department, @d.Year) &mdash; @(d.SameFile ? "identical file" : "same title")</li>
+                }
+            </ul>
+        </div>
+    }
+
+    <div class="row">
+        <div class="col-lg-8">
+            <dl class="row">
+                <dt class="col-sm-3">Supervisor</dt>
+                <dd class="col-sm-9">@Model.SupervisorName</dd>
+                <dt class="col-sm-3">Technologies</dt>
+                <dd class="col-sm-9">@Model.Technologies</dd>
+                <dt class="col-sm-3">Description</dt>
+                <dd class="col-sm-9" style="white-space:pre-wrap">@Model.Description</dd>
+                <dt class="col-sm-3">Report</dt>
+                <dd class="col-sm-9"><a asp-action="Download" asp-route-id="@Model.Id">@Model.OriginalFileName</a></dd>
+                @if (!string.IsNullOrEmpty(Model.SourceFilePath))
+                {
+                    <dt class="col-sm-3">Source ZIP</dt>
+                    <dd class="col-sm-9"><a asp-action="Download" asp-route-id="@Model.Id" asp-route-source="true">@Model.SourceOriginalFileName</a></dd>
+                }
+                <dt class="col-sm-3">Downloads</dt>
+                <dd class="col-sm-9">@(Model.AllowDownload ? "Allowed" : "Disabled by author")</dd>
+            </dl>
+            @if (shots.Any())
+            {
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    @foreach (var s in shots)
+                    {
+                        <a href="@Url.Action("Screenshot", new { id = s.Id })" target="_blank" rel="noopener"><img src="@Url.Action("Screenshot", new { id = s.Id })" class="img-thumbnail" style="height:120px" alt="Screenshot" /></a>
+                    }
+                </div>
+            }
+
+            <h5>Versions</h5>
+            <ul class="list-group mb-4">
+                @foreach (var v in versions)
+                {
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>v@(v.VersionNumber) &middot; @v.OriginalFileName @(string.IsNullOrEmpty(v.Note) ? "" : "- " + v.Note)</span>
+                        <a asp-action="Download" asp-route-id="@Model.Id" asp-route-versionId="@v.Id">Download</a>
+                    </li>
+                }
+            </ul>
+
+            <h5>History</h5>
+            <ul class="list-group mb-4">
+                @foreach (var l in logs)
+                {
+                    <li class="list-group-item">
+                        <strong>@l.Action</strong> by @(l.ActorName ?? "system")
+                        <span class="text-muted small">@l.Timestamp.ToString("dd MMM yyyy HH:mm")</span>
+                        @if (!l.VisibleToStudent)
+                        {
+                            <span class="badge bg-light text-dark">internal</span>
+                        }
+                        @if (!string.IsNullOrEmpty(l.Details))
+                        {
+                            <div>@l.Details</div>
+                        }
+                    </li>
+                }
+            </ul>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card mb-3">
+                <div class="card-header">Decision</div>
+                <div class="card-body">
+                    <form asp-action="Decide" asp-route-id="@Model.Id" method="post">
+                        @Html.AntiForgeryToken()
+                        <label class="form-label">Comment to student (required for corrections or rejection)</label>
+                        <textarea name="comment" rows="4" class="form-control mb-3">@Model.ReviewComment</textarea>
+                        <div class="d-grid gap-2">
+                            <button name="decision" value="approve" class="btn btn-success">Approve</button>
+                            <button name="decision" value="correct" class="btn btn-warning">Request corrections</button>
+                            <button name="decision" value="reject" class="btn btn-danger">Reject</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header">Add a comment</div>
+                <div class="card-body">
+                    <form asp-action="AddComment" asp-route-id="@Model.Id" method="post">
+                        @Html.AntiForgeryToken()
+                        <textarea name="comment" rows="3" class="form-control mb-2" required></textarea>
+                        <div class="form-check mb-2">
+                            <input type="checkbox" class="form-check-input" name="visibleToStudent" value="true" id="vis" />
+                            <label class="form-check-label" for="vis">Visible to student</label>
+                        </div>
+                        <button class="btn btn-outline-primary btn-sm">Save comment</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

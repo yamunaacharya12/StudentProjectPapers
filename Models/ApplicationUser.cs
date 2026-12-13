@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Identity;
 
-namespace StudentProjectPapers.Models {
-    public class ApplicationUser : IdentityUser {
+namespace StudentProjectPapers.Models
+{
+    public class ApplicationUser : IdentityUser
+    {
         public required string FullName { get; set; }
         public DateTime RegisteredDate { get; set; }
         public bool IsApproved { get; set; }
@@ -14,5 +16,8 @@ namespace StudentProjectPapers.Models {
         public string? EmailVerificationToken { get; set; }
 
         public required string Faculty { get; set; }
+
+        // Set ONLY by an admin (Results > Student). Never typed by the student.
+        public string? LCID { get; set; }
     }
 }

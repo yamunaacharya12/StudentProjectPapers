@@ -1,4 +1,4 @@
-﻿@model RegisterViewModel
+@model RegisterViewModel
 @{
     ViewData["Title"] = "Register";
     Layout = "_Layout"; // change to your actual layout, or set to null
@@ -41,7 +41,6 @@
         min-height: 100vh;
         overflow-x: hidden;
     }
-
     main:has(.lp-wrap) {
         display: flex;
         flex-direction: column;
@@ -57,8 +56,8 @@
         width: 100vw;
         margin-left: calc(50% - 50vw);
         margin-right: calc(50% - 50vw);
-        flex: 1;
-        min-height: 0;
+        flex: 1; 
+        min-height: 0; 
         display: flex;
         align-items: center;
         justify-content: center;
@@ -116,7 +115,7 @@
     .lp-shell {
         width: 100%;
         max-width: 1200px;
-        min-height: min(700px, 82vh);
+        min-height: min(700px, 82vh); 
         display: flex;
         border-radius: var(--lp-radius-lg);
         overflow: hidden;
@@ -210,14 +209,14 @@
     }
 
     .lp-login-panel {
-        flex: 0 0 620px;
-        background: #ffffff;
-        padding: 48px 64px 40px;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        position: relative;
-    }
+    flex: 0 0 620px;
+    background: #ffffff;
+    padding: 48px 64px 40px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    position: relative;
+}
 
         .lp-login-panel::before {
             content: '';
@@ -439,28 +438,28 @@
             }
 
     @@media (max-width: 900px) {
-        .lp-shell {
-            flex-direction: column;
-            width: 100%;
-            max-width: 480px;
-        }
-
-        .lp-brand-panel {
-            padding: 40px 24px 24px;
-            flex: none;
-        }
-
-        .lp-login-panel {
-            flex: none;
-            padding: 32px 28px;
-        }
-
-        .lp-back-home-link {
-            top: 14px;
-            left: 16px;
-            font-size: 13px;
-        }
+    .lp-shell {
+        flex-direction: column;
+        width: 100%;
+        max-width: 480px;
     }
+
+    .lp-brand-panel {
+        padding: 40px 24px 24px;
+        flex: none;
+    }
+
+    .lp-login-panel {
+        flex: none;
+        padding: 32px 28px;
+    }
+
+    .lp-back-home-link {
+        top: 14px;
+        left: 16px;
+        font-size: 13px;
+    }
+}
 
     
     @@media (max-width: 900px) and (max-height: 750px) {
@@ -540,6 +539,8 @@
             margin-top: 8px;
             font-size: 12px;
         }
+
+       
     }
 </style>
 
@@ -582,6 +583,16 @@
                         <input asp-for="FullName" class="lp-form-control" placeholder="Enter your full name" autocomplete="name" />
                     </div>
                     <span asp-validation-for="FullName" class="lp-error-text"></span>
+                </div>
+
+                <!-- LCID -->
+                <div class="lp-field">
+                    <label class="lp-field-label" asp-for="LCID"></label>
+                    <div class="lp-input-wrap">
+                        <span class="lp-input-icon" aria-hidden="true"><i class="fas fa-id-card"></i></span>
+                        <input asp-for="LCID" class="lp-form-control" placeholder="Enter your LCID" autocomplete="off" />
+                    </div>
+                    <span asp-validation-for="LCID" class="lp-error-text"></span>
                 </div>
 
                 <!-- Email -->
@@ -661,7 +672,7 @@
             var toggle = document.getElementById(toggleId);
             var field = document.getElementById(fieldId);
             if (!toggle || !field) return;
-            toggle.addEventListener("click", function() {
+            toggle.addEventListener("click", function () {
                 var icon = this.querySelector("i");
                 if (field.type === "password") {
                     field.type = "text";

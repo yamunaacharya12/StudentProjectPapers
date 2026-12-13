@@ -1,0 +1,93 @@
+@using StudentProjectPapers.Models
+@model List<StudentProject>
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Review Submissions";
+    string status = ViewBag.Status ?? "";
+    Func<string, string> active = s => status == s ? "active" : "";
+}
+<div class="container-fluid py-4">
+    <h2 class="mb-3">Review Student Submissions</h2>
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    <ul class="nav nav-pills mb-3">
+        <li class="nav-item"><a class="nav-link @(status == "" ? "active" : "")" asp-action="Index">Needs review (@(ViewBag.CountPending + ViewBag.CountUnderReview))</a></li>
+        <li class="nav-item"><a class="nav-link @active("CorrectionRequired")" asp-action="Index" asp-route-status="CorrectionRequired">Corrections (@ViewBag.CountCorrection)</a></li>
+        <li class="nav-item"><a class="nav-link @active("Approved")" asp-action="Index" asp-route-status="Approved">Approved (@ViewBag.CountApproved)</a></li>
+        <li class="nav-item"><a class="nav-link @active("Rejected")" asp-action="Index" asp-route-status="Rejected">Rejected (@ViewBag.CountRejected)</a></li>
+        <li class="nav-item"><a class="nav-link @active("All")" asp-action="Index" asp-route-status="All">All student submissions</a></li>
+    </ul>
+
+    <form method="get" class="row g-2 mb-3">
+        <input type="hidden" name="status" value="@status" />
+        <div class="col-md-4"><input name="q" value="@ViewBag.Query" class="form-control" placeholder="Search title, student or LCID" /></div>
+        <div class="col-auto"><button class="btn btn-primary">Search</button></div>
+    </form>
+
+    <div class="table-responsive mb-4">
+        <table class="table table-hover align-middle">
+            <thead><tr><th>Title</th><th>Student</th><th>LCID</th><th>Faculty</th><th>Category</th><th>Ver</th><th>Status</th><th>Submitted</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var p in Model)
+                {
+                    <tr>
+                        <td>@p.ProjectTitle</td>
+                        <td>@p.StudentName</td>
+                        <td>@p.LCID</td>
+                        <td>@p.Department</td>
+                        <td>@p.Category</td>
+                        <td>v@(p.Version)</td>
+                        <td><span class="badge @p.Status.BadgeClass()">@p.Status.Label()</span></td>
+                        <td>@p.UploadedDate.ToString("dd MMM yyyy")</td>
+                        <td><a asp-action="Details" asp-route-id="@p.Id" class="btn btn-sm btn-primary">Review</a></td>
+                    </tr>
+                }
+                @if (!Model.Any())
+                {
+                    <tr><td colspan="9" class="text-center text-muted">Nothing here.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <h5>Repository totals (approved projects)</h5>
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">By department</div><ul class="list-group list-group-flush">
+                @foreach (var x in (IEnumerable<dynamic>)ViewBag.ByDepartment)
+                {
+                    <li class="list-group-item d-flex justify-content-between">@x.Key <span class="badge bg-primary">@x.Count</span></li>
+                }
+            </ul>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">By batch</div><ul class="list-group list-group-flush">
+            @foreach (var x in (IEnumerable<dynamic>)ViewBag.ByBatch)
+            {
+                <li class="list-group-item d-flex justify-content-between">@x.Key <span class="badge bg-primary">@x.Count</span></li>
+            }
+        </ul>
+    </div>
+</div>
+<div class="col-md-4">
+    <div class="card">
+        <div class="card-header">By year</div><ul class="list-group list-group-flush">
+        @foreach (var x in (IEnumerable<dynamic>)ViewBag.ByYear)
+        {
+            <li class="list-group-item d-flex justify-content-between">@x.Key <span class="badge bg-primary">@x.Count</span></li>
+        }
+    </ul>
+</div>
+</div>
+</div>
+</div>

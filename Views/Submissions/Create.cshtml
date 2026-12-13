@@ -1,0 +1,20 @@
+@model StudentProjectPapers.Models.SubmitProjectViewModel
+@{
+    Layout = "_UserLayout";
+    ViewData["Title"] = "Submit Project";
+}
+<div class="container py-4" style="max-width:900px">
+    <h2 class="mb-1">Submit a Project</h2>
+    <p class="text-muted">Final year project, internship report, project report, academic project or research document. An admin reviews every submission before it appears in the repository.</p>
+    <form asp-action="Create" method="post" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+        @{
+            ViewData["LcidLocked"] = (bool)(ViewBag.LcidLocked ?? true);
+        }
+        <partial name="_Form" model="Model" view-data="ViewData" />
+        <div class="mt-4">
+            <button type="submit" class="btn btn-primary">Submit for review</button>
+            <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+    </form>
+</div>

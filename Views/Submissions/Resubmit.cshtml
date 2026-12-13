@@ -1,0 +1,23 @@
+@model StudentProjectPapers.Models.SubmitProjectViewModel
+@{
+    Layout = "_UserLayout";
+    ViewData["Title"] = "Fix and Resubmit";
+}
+<div class="container py-4" style="max-width:900px">
+    <h2 class="mb-3">Fix and Resubmit</h2>
+    @if (!string.IsNullOrEmpty(Model.ReviewComment))
+    {
+        <div class="alert alert-warning"><strong>Reviewer feedback:</strong> @Model.ReviewComment</div>
+    }
+    <form asp-action="Resubmit" method="post" enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+        @{
+            ViewData["Resubmit"] = true; ViewData["LcidLocked"] = true;
+        }
+        <partial name="_Form" model="Model" view-data="ViewData" />
+        <div class="mt-4">
+            <button type="submit" class="btn btn-primary">Resubmit for review</button>
+            <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+    </form>
+</div>

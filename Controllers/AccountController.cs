@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -5,11 +6,9 @@ using Microsoft.AspNetCore.RateLimiting;
 using StudentProjectPapers.Models;
 using StudentProjectPapers.Services;
 
-namespace StudentProjectPapers.Controllers
-{
+namespace StudentProjectPapers.Controllers {
     [AutoValidateAntiforgeryToken]
-    public class AccountController : Controller
-    {
+    public class AccountController : Controller {
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly IEmailService _emailService;
@@ -67,11 +66,20 @@ namespace StudentProjectPapers.Controllers
                     return RedirectToAction("Login");
                 }
 
+                var lcid = model.LCID?.Trim();
+                if (!string.IsNullOrEmpty(lcid) &&
+                    await _userManager.Users.AnyAsync(u => u.LCID == lcid))
+                {
+                    ModelState.AddModelError(nameof(model.LCID), "This LCID is already registered.");
+                    return View(model);
+                }
+
                 var user = new ApplicationUser
                 {
                     UserName = model.Email,
                     Email = model.Email,
                     FullName = model.FullName,
+                    LCID = string.IsNullOrEmpty(lcid) ? null : lcid,
                     Faculty = model.Faculty,
                     RegisteredDate = DateTime.Now,
                     IsApproved = false

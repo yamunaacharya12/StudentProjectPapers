@@ -124,13 +124,13 @@ namespace StudentProjectPapers.Controllers
                 usersQuery = usersQuery.Where(u => managedFaculties.Contains(u.Faculty));
 
             var totalProjects = await (managedFaculties != null
-                ? _context.StudentProjects.CountAsync(p => managedFaculties.Contains(p.Department))
-                : _context.StudentProjects.CountAsync());
+                ? _context.StudentProjects.Approved().CountAsync(p => managedFaculties.Contains(p.Department))
+                : _context.StudentProjects.Approved().CountAsync());
             var pendingUsers = await usersQuery.CountAsync(u => !u.IsApproved);
             var approvedUsers = await usersQuery.CountAsync(u => u.IsApproved);
             var totalUsers = await usersQuery.CountAsync();
 
-            var recentProjectsQuery = _context.StudentProjects.AsQueryable();
+            var recentProjectsQuery = _context.StudentProjects.Approved();
             if (managedFaculties != null)
                 recentProjectsQuery = recentProjectsQuery.Where(p => managedFaculties.Contains(p.Department));
             var recentProjects = await recentProjectsQuery
@@ -342,7 +342,10 @@ namespace StudentProjectPapers.Controllers
                             UploadedDate = DateTime.Now,
                             SupervisorName = model.SupervisorName,
                             Department = model.Department,
-                            Year = model.Year
+                            Year = model.Year,
+                            Status = SubmissionStatus.Approved,
+                            Category = "Final Year Project",
+                            FileHash = ProjectStorage.HashFile(filePath)
                         };
 
                         _context.StudentProjects.Add(project);
@@ -361,7 +364,7 @@ namespace StudentProjectPapers.Controllers
         {
             var faculty = await GetCurrentAdminFacultyAsync();
 
-            var query = _context.StudentProjects.AsQueryable();
+            var query = _context.StudentProjects.Approved();
             if (faculty != null)
             {
                 var managedFaculties = GetManagedFaculties(faculty);
@@ -371,6 +374,21 @@ namespace StudentProjectPapers.Controllers
             var projects = await query
                 .OrderByDescending(p => p.UploadedDate)
                 .ToListAsync();
+
+            // Verified student documents (intern reports etc.), scoped to the admin's faculty.
+            var docQuery = _context.StudentDocuments.Where(d => d.Status == DocumentStatus.Verified);
+            if (faculty != null)
+            {
+                var managed = GetManagedFaculties(faculty);
+                var facultyUserIds = _userManager.Users
+                    .Where(u => managed.Contains(u.Faculty))
+                    .Select(u => u.Id);
+                docQuery = docQuery.Where(d => d.UserId != null && facultyUserIds.Contains(d.UserId));
+            }
+            ViewBag.VerifiedDocuments = await docQuery
+                .OrderByDescending(d => d.VerifiedDate)
+                .ToListAsync();
+
             return View(projects);
         }
 
@@ -389,12 +407,30 @@ namespace StudentProjectPapers.Controllers
 
             if (project != null)
             {
-                var filePath = ResolvePrivateProjectPath(project);
-                if (System.IO.File.Exists(filePath))
-                    System.IO.File.Delete(filePath);
+                // Collect every file that belongs to this project (report, versions, source, screenshots).
+                var root = _webHostEnvironment.ContentRootPath;
+                var filesToDelete = new HashSet<string> { ResolvePrivateProjectPath(project) };
+                if (!string.IsNullOrEmpty(project.SourceFilePath))
+                    filesToDelete.Add(ProjectStorage.ResolveProjectFile(root, project.SourceFilePath));
+                var versions = await _context.ProjectVersions.Where(v => v.ProjectId == id).ToListAsync();
+                foreach (var v in versions)
+                {
+                    filesToDelete.Add(ProjectStorage.ResolveProjectFile(root, v.FilePath));
+                    if (!string.IsNullOrEmpty(v.SourceFilePath))
+                        filesToDelete.Add(ProjectStorage.ResolveProjectFile(root, v.SourceFilePath));
+                }
+                var shots = await _context.ProjectScreenshots.Where(s => s.ProjectId == id).ToListAsync();
+                foreach (var s in shots)
+                    filesToDelete.Add(ProjectStorage.ResolveScreenshotFile(root, s.FilePath));
 
+                _context.ProjectVersions.RemoveRange(versions);
+                _context.ProjectScreenshots.RemoveRange(shots);
                 _context.StudentProjects.Remove(project);
+                var admin = await _userManager.GetUserAsync(User);
+                ProjectLogHelper.Add(_context, id, "Deleted", admin, $"'{project.ProjectTitle}' deleted by admin.", visibleToStudent: false);
                 await _context.SaveChangesAsync();
+
+                foreach (var f in filesToDelete) ProjectStorage.TryDelete(f);
 
                 TempData["Success"] = "Project deleted successfully!";
             }
@@ -507,6 +543,7 @@ namespace StudentProjectPapers.Controllers
                 oldFileToDelete = ResolvePrivateProjectPath(project);
                 project.FilePath = newUniqueName;
                 project.OriginalFileName = newSafeName!;
+                project.FileHash = ProjectStorage.HashFile(Path.Combine(uploadsFolder, newUniqueName));
             }
 
             await _context.SaveChangesAsync();
@@ -580,6 +617,59 @@ namespace StudentProjectPapers.Controllers
                 TempData["Success"] = "Document rejected.";
             }
             return RedirectToAction("VerifyDocuments");
+        }
+
+        // ==================== MANAGE DOCUMENTS (verified / rejected) ====================
+
+        [HttpGet]
+        public async Task<IActionResult> ManageDocuments(string status = "Verified")
+        {
+            var faculty = await GetCurrentAdminFacultyAsync();
+
+            var wanted = status == "Rejected" ? DocumentStatus.Rejected : DocumentStatus.Verified;
+            var query = _context.StudentDocuments.Where(d => d.Status == wanted);
+
+            if (faculty != null)
+            {
+                var managedFaculties = GetManagedFaculties(faculty);
+                var facultyUserIds = _userManager.Users
+                    .Where(u => managedFaculties.Contains(u.Faculty))
+                    .Select(u => u.Id);
+                query = query.Where(d => d.UserId != null && facultyUserIds.Contains(d.UserId));
+            }
+
+            ViewBag.Status = wanted.ToString();
+            var documents = await query.OrderByDescending(d => d.UploadedDate).ToListAsync();
+            return View(documents);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteDocument(int id, string status = "Verified", string? returnTo = null)
+        {
+            var document = await _context.StudentDocuments.FindAsync(id);
+            if (document == null)
+                return returnTo == "projects" ? RedirectToAction("ManageProjects") : RedirectToAction("ManageDocuments", new { status });
+
+            if (!await CanAdminAccessDocumentAsync(document))
+            {
+                TempData["Error"] = "You can only delete documents from your own faculty.";
+                return returnTo == "projects" ? RedirectToAction("ManageProjects") : RedirectToAction("ManageDocuments", new { status });
+            }
+
+            // Stored value is just the file name (legacy rows: "/uploads/documents/<file>").
+            var stored = document.FilePath ?? string.Empty;
+            var fileName = Path.GetFileName(stored.Replace('\\', '/'));
+            var path = Path.Combine(_webHostEnvironment.ContentRootPath, "private-uploads", "documents", fileName);
+            var folder = Path.Combine(_webHostEnvironment.ContentRootPath, "private-uploads", "documents");
+            if (!string.IsNullOrEmpty(fileName) && IsPathWithinDirectory(path, folder) && System.IO.File.Exists(path))
+                System.IO.File.Delete(path);
+
+            _context.StudentDocuments.Remove(document);
+            await _context.SaveChangesAsync();
+
+            TempData["Success"] = "Document deleted.";
+            return returnTo == "projects" ? RedirectToAction("ManageProjects") : RedirectToAction("ManageDocuments", new { status });
         }
 
         /// <summary>

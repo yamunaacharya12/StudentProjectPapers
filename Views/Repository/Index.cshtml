@@ -1,0 +1,121 @@
+@using StudentProjectPapers.Models
+@model List<StudentProject>
+@{
+    Layout = "_UserLayout";
+    ViewData["Title"] = "Project Repository";
+    var thumbs = (Dictionary<int, int>)ViewBag.Thumbs;
+    int page = ViewBag.Page, totalPages = ViewBag.TotalPages;
+}
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="mb-0">Project Repository <small class="text-muted fs-6">(@ViewBag.Total approved)</small></h2>
+        <a asp-controller="Submissions" asp-action="Create" class="btn btn-primary">Submit a project</a>
+    </div>
+    <div class="alert alert-secondary small">
+        <strong>Academic integrity notice:</strong> Projects here are for learning and reference only. Copying or submitting someone else's work as your own is plagiarism and a violation of Texas College academic policy.
+    </div>
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    <form method="get" class="row g-2 mb-4">
+        <div class="col-md-4"><input name="q" value="@ViewBag.Q" class="form-control" placeholder="Search title, student, technology, description" /></div>
+        <div class="col-md-2">
+            <select name="faculty" class="form-select">
+                <option value="">All faculties</option>
+                @foreach (var f in (List<string>)ViewBag.Faculties)
+                {
+                    <option value="@f" selected="@(ViewBag.Faculty == f)">@f</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <select name="category" class="form-select">
+                <option value="">All categories</option>
+                @foreach (var c in ProjectCategories.All)
+                {
+                    <option value="@c" selected="@(ViewBag.Category == c)">@c</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-1">
+            <select name="semester" class="form-select">
+                <option value="">Sem</option>
+                @for (var s = 1; s <= 8; s++)
+                {
+                    <option value="@s" selected="@(ViewBag.Semester == s)">@s</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-1">
+            <select name="year" class="form-select">
+                <option value="">Year</option>
+                @foreach (var y in (List<int>)ViewBag.Years)
+                {
+                    <option value="@y" selected="@(ViewBag.Year == y)">@y</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-2">
+            <select name="batch" class="form-select">
+                <option value="">All batches</option>
+                @foreach (var b in (List<string>)ViewBag.Batches)
+                {
+                    <option value="@b" selected="@(ViewBag.Batch == b)">@b</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3"><input name="technology" value="@ViewBag.Technology" class="form-control" placeholder="Technology (e.g. React)" /></div>
+        <div class="col-md-3">
+            <button class="btn btn-primary">Search</button>
+            <a asp-action="Index" class="btn btn-outline-secondary">Reset</a>
+        </div>
+    </form>
+
+    @if (!Model.Any())
+    {
+        <div class="alert alert-info">No approved projects match your search.</div>
+    }
+    <div class="row g-4">
+        @foreach (var p in Model)
+        {
+            <div class="col-md-6 col-lg-4">
+                <div class="card h-100 shadow-sm">
+                    @if (thumbs.TryGetValue(p.Id, out var shotId))
+                    {
+                        <img src="@Url.Action("Screenshot", new { id = shotId })" class="card-img-top" alt="@p.ProjectTitle" style="height:160px;object-fit:cover" loading="lazy" />
+                    }
+                    else
+                    {
+                        <div class="bg-light d-flex align-items-center justify-content-center text-muted" style="height:160px"><i class="fas fa-file-pdf fa-3x"></i></div>
+                    }
+                    <div class="card-body">
+                        <span class="badge bg-secondary mb-2">@(p.Category ?? "Project")</span>
+                        <h5 class="card-title">@p.ProjectTitle</h5>
+                        <p class="card-text small text-muted mb-1">@p.StudentName &middot; @p.Department &middot; @p.Year</p>
+                        <p class="card-text small">@(p.Description.Length > 110 ? p.Description.Substring(0, 110) + "..." : p.Description)</p>
+                        @if (!string.IsNullOrEmpty(p.Technologies))
+                        {
+                            <p class="small text-primary mb-0">@p.Technologies</p>
+                        }
+                    </div>
+                    <div class="card-footer bg-white border-0">
+                        <a asp-action="Details" asp-route-id="@p.Id" class="btn btn-sm btn-outline-primary">View details</a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @if (totalPages > 1)
+    {
+        <nav class="mt-4">
+            <ul class="pagination justify-content-center">
+                <li class="page-item @(page <= 1 ? "disabled" : "")"><a class="page-link" asp-action="Index" asp-all-route-data="@(new Dictionary<string, string?> { ["q"] = ViewBag.Q, ["faculty"] = ViewBag.Faculty, ["semester"] = ViewBag.Semester?.ToString(), ["year"] = ViewBag.Year?.ToString(), ["batch"] = ViewBag.Batch, ["category"] = ViewBag.Category, ["technology"] = ViewBag.Technology, ["page"] = (page - 1).ToString() })">Previous</a></li>
+                <li class="page-item disabled"><span class="page-link">Page @(page) of @totalPages</span></li>
+                <li class="page-item @(page >= totalPages ? "disabled" : "")"><a class="page-link" asp-action="Index" asp-all-route-data="@(new Dictionary<string, string?> { ["q"] = ViewBag.Q, ["faculty"] = ViewBag.Faculty, ["semester"] = ViewBag.Semester?.ToString(), ["year"] = ViewBag.Year?.ToString(), ["batch"] = ViewBag.Batch, ["category"] = ViewBag.Category, ["technology"] = ViewBag.Technology, ["page"] = (page + 1).ToString() })">Next</a></li>
+            </ul>
+        </nav>
+    }
+</div>
