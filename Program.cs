@@ -3,6 +3,7 @@ using System.Text;
 using System.Threading.RateLimiting;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -75,6 +76,12 @@ if (string.IsNullOrWhiteSpace(jwtAudience))
         "Jwt:Audience is not configured.");
 }
 
+if (jwtSecret.Length < 32)
+{
+    throw new InvalidOperationException(
+        "Jwt:SecretKey must be at least 32 characters long.");
+}
+
 
 var smtpUsername =
     builder.Configuration["EmailSettings:SmtpUsername"];
@@ -100,24 +107,14 @@ var smtpMissing =
 
 if (smtpMissing)
 {
-    if (builder.Environment.IsDevelopment())
-    {
-        // Local development: allow the app to start without email.
-        // Features that send email (password reset, contact form)
-        // will fail until real credentials are configured.
-        Console.WriteLine(
-            "WARNING: SMTP username/password not configured. " +
-            "Email sending will not work. Set them with " +
-            "'dotnet user-secrets set EmailSettings:SmtpUsername ...' " +
-            "and 'EmailSettings:SmtpPassword ...'.");
-    }
-    else
-    {
-        throw new InvalidOperationException(
-            "SMTP username or password is not configured. " +
-            "Configure EmailSettings:SmtpUsername and " +
-            "EmailSettings:SmtpPassword using user-secrets.");
-    }
+    // Do not take the whole site down because email is not configured.
+    // Features that send email (password reset, approvals, contact form)
+    // will fail until real credentials are set.
+    Console.WriteLine(
+        "WARNING: SMTP username/password not configured. " +
+        "Email sending will not work. Set EmailSettings__SmtpUsername " +
+        "and EmailSettings__SmtpPassword (environment variables) or " +
+        "use user-secrets locally.");
 }
 
 
@@ -170,6 +167,29 @@ builder.Services
     })
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddDefaultTokenProviders();
+
+
+// -------------------------------------------------------
+// Data Protection (keeps logins and anti-forgery tokens valid across restarts)
+// -------------------------------------------------------
+
+try
+{
+    var keysDir = new DirectoryInfo(
+        Path.Combine(builder.Environment.ContentRootPath, "App_Data", "keys"));
+    keysDir.Create();
+
+    builder.Services
+        .AddDataProtection()
+        .SetApplicationName("StudentProjectPapers")
+        .PersistKeysToFileSystem(keysDir);
+}
+catch (Exception ex)
+{
+    Console.WriteLine(
+        "WARNING: could not use App_Data/keys for Data Protection keys: " +
+        ex.Message);
+}
 
 
 // -------------------------------------------------------
@@ -338,7 +358,7 @@ using (var scope = app.Services.CreateScope())
 
 var publicDocDir =
     Path.Combine(
-        app.Environment.WebRootPath,
+        app.Environment.WebRootPath ?? app.Environment.ContentRootPath,
         "uploads",
         "documents");
 
